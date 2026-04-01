@@ -1,0 +1,583 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Deutsch Aussprache Trainer</title>
+  <style>
+    :root {
+      --bg: #0f1117;
+      --surface: #1a1d2e;
+      --surface2: #252840;
+      --accent: #6c63ff;
+      --accent2: #ff6584;
+      --text: #e8e8f0;
+      --text-dim: #8888aa;
+      --green: #4ade80;
+      --yellow: #facc15;
+      --red: #f87171;
+      --radius: 16px;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 2rem 1rem;
+    }
+    h1 { font-size: 1.6rem; font-weight: 700; margin-bottom: 0.25rem; }
+    .subtitle { color: var(--text-dim); margin-bottom: 2rem; font-size: 0.95rem; }
+
+    /* Category selector */
+    .category-bar {
+      display: flex; flex-wrap: wrap; gap: 0.5rem;
+      justify-content: center; margin-bottom: 1.5rem;
+    }
+    .cat-btn {
+      padding: 0.35rem 1rem; border-radius: 999px;
+      border: 1.5px solid var(--surface2);
+      background: var(--surface); color: var(--text-dim);
+      cursor: pointer; font-size: 0.85rem; transition: all 0.2s;
+    }
+    .cat-btn.active, .cat-btn:hover {
+      background: var(--accent); color: #fff; border-color: var(--accent);
+    }
+
+    /* Main card */
+    .card {
+      background: var(--surface);
+      border-radius: var(--radius);
+      padding: 2rem;
+      width: 100%; max-width: 580px;
+      box-shadow: 0 4px 32px rgba(0,0,0,0.4);
+    }
+
+    /* Progress */
+    .progress-row {
+      display: flex; justify-content: space-between;
+      align-items: center; margin-bottom: 1.2rem;
+    }
+    .progress-label { color: var(--text-dim); font-size: 0.85rem; }
+    .progress-bar-wrap {
+      flex: 1; height: 6px; background: var(--surface2);
+      border-radius: 3px; margin: 0 1rem;
+    }
+    .progress-bar {
+      height: 100%; background: var(--accent);
+      border-radius: 3px; transition: width 0.4s ease;
+    }
+    .nav-btns { display: flex; gap: 0.5rem; }
+    .nav-btn {
+      background: var(--surface2); border: none; color: var(--text);
+      width: 32px; height: 32px; border-radius: 8px;
+      cursor: pointer; font-size: 1rem; transition: background 0.2s;
+    }
+    .nav-btn:hover:not(:disabled) { background: var(--accent); }
+    .nav-btn:disabled { opacity: 0.3; cursor: default; }
+
+    /* Word display */
+    .word-display {
+      text-align: center; margin: 1.5rem 0;
+    }
+    .category-tag {
+      display: inline-block; font-size: 0.75rem; color: var(--accent);
+      background: rgba(108,99,255,0.15); padding: 0.2rem 0.7rem;
+      border-radius: 999px; margin-bottom: 0.75rem;
+    }
+    .main-word {
+      font-size: 3.5rem; font-weight: 800; letter-spacing: 0.02em;
+      line-height: 1.1; margin-bottom: 0.5rem;
+    }
+    .hint {
+      color: var(--text-dim); font-size: 0.9rem; font-style: italic;
+      max-width: 320px; margin: 0 auto;
+    }
+
+    /* Waveform canvas */
+    canvas#waveform {
+      width: 100%; height: 72px; display: block;
+      border-radius: 10px; background: var(--surface2);
+      margin: 1.2rem 0;
+    }
+
+    /* Record button */
+    .record-wrap { text-align: center; margin: 1rem 0; }
+    #record-btn {
+      width: 72px; height: 72px; border-radius: 50%;
+      border: none; cursor: pointer;
+      background: var(--accent2);
+      box-shadow: 0 0 0 0 rgba(255,101,132,0.4);
+      transition: transform 0.15s, box-shadow 0.15s;
+      display: inline-flex; align-items: center; justify-content: center;
+      font-size: 1.8rem;
+    }
+    #record-btn.recording {
+      animation: pulse 1.2s infinite;
+      background: #ef4444;
+    }
+    #record-btn:disabled { opacity: 0.4; cursor: default; animation: none; }
+    @keyframes pulse {
+      0%   { box-shadow: 0 0 0 0 rgba(239,68,68,0.5); }
+      70%  { box-shadow: 0 0 0 18px rgba(239,68,68,0); }
+      100% { box-shadow: 0 0 0 0 rgba(239,68,68,0); }
+    }
+    .record-hint { color: var(--text-dim); font-size: 0.82rem; margin-top: 0.5rem; }
+
+    /* Score panel */
+    #score-panel { display: none; }
+    .overall-scores {
+      display: grid; grid-template-columns: repeat(2,1fr);
+      gap: 0.75rem; margin-bottom: 1.2rem;
+    }
+    .score-box {
+      background: var(--surface2); border-radius: 12px;
+      padding: 0.9rem; text-align: center;
+    }
+    .score-box .val {
+      font-size: 2rem; font-weight: 800; line-height: 1;
+    }
+    .score-box .lbl { font-size: 0.75rem; color: var(--text-dim); margin-top: 0.3rem; }
+    .score-high { color: var(--green); }
+    .score-mid  { color: var(--yellow); }
+    .score-low  { color: var(--red); }
+
+    /* Phoneme breakdown */
+    .phoneme-section h3 {
+      font-size: 0.85rem; color: var(--text-dim); margin-bottom: 0.6rem;
+    }
+    .word-row {
+      background: var(--surface2); border-radius: 10px;
+      padding: 0.75rem 1rem; margin-bottom: 0.5rem;
+    }
+    .word-row-header {
+      display: flex; align-items: center; justify-content: space-between;
+      margin-bottom: 0.4rem;
+    }
+    .word-name { font-weight: 600; font-size: 1rem; }
+    .word-score { font-size: 0.85rem; font-weight: 700; }
+    .phonemes { display: flex; flex-wrap: wrap; gap: 0.35rem; }
+    .ph {
+      padding: 0.2rem 0.5rem; border-radius: 6px;
+      font-size: 0.8rem; font-family: monospace; font-weight: 600;
+    }
+    .error-badge {
+      display: inline-block; font-size: 0.7rem;
+      padding: 0.15rem 0.5rem; border-radius: 999px;
+      background: rgba(248,113,113,0.2); color: var(--red);
+      margin-left: 0.5rem;
+    }
+
+    .recognized { font-size: 0.8rem; color: var(--text-dim); margin-top: 0.8rem; }
+    .recognized span { color: var(--text); font-style: italic; }
+
+    .try-again-btn {
+      width: 100%; margin-top: 1rem; padding: 0.75rem;
+      background: var(--surface2); color: var(--text);
+      border: 1.5px solid var(--surface2); border-radius: 10px;
+      cursor: pointer; font-size: 0.9rem; transition: all 0.2s;
+    }
+    .try-again-btn:hover { border-color: var(--accent); color: var(--accent); }
+
+    .loading {
+      text-align: center; padding: 2rem;
+      color: var(--text-dim); display: none;
+    }
+    .spinner {
+      width: 32px; height: 32px; border: 3px solid var(--surface2);
+      border-top-color: var(--accent); border-radius: 50%;
+      animation: spin 0.7s linear infinite; margin: 0 auto 0.75rem;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .error-msg {
+      background: rgba(248,113,113,0.1); border: 1px solid rgba(248,113,113,0.3);
+      color: var(--red); border-radius: 10px; padding: 0.75rem 1rem;
+      font-size: 0.85rem; margin-top: 0.75rem; display: none;
+    }
+  </style>
+</head>
+<body>
+  <h1>🎙️ Deutsch Aussprache Trainer</h1>
+  <p class="subtitle">Sprich das Wort laut aus und erhalte sofortiges Feedback</p>
+
+  <div class="category-bar" id="cat-bar"></div>
+
+  <div class="card">
+    <div class="progress-row">
+      <span class="progress-label" id="prog-label">1 / 0</span>
+      <div class="progress-bar-wrap">
+        <div class="progress-bar" id="prog-bar" style="width:0%"></div>
+      </div>
+      <div class="nav-btns">
+        <button class="nav-btn" id="prev-btn" disabled>‹</button>
+        <button class="nav-btn" id="next-btn" disabled>›</button>
+      </div>
+    </div>
+
+    <!-- Word display -->
+    <div class="word-display" id="word-display">
+      <div class="category-tag" id="cat-tag"></div>
+      <div class="main-word" id="main-word">Laden…</div>
+      <div class="hint" id="hint-text"></div>
+    </div>
+
+    <!-- Waveform -->
+    <canvas id="waveform"></canvas>
+
+    <!-- Record -->
+    <div class="record-wrap">
+      <button id="record-btn" title="Aufnahme starten / stoppen">🎤</button>
+      <div class="record-hint" id="rec-hint">Klick zum Aufnehmen</div>
+    </div>
+
+    <!-- Loading -->
+    <div class="loading" id="loading">
+      <div class="spinner"></div>
+      Analysiere Aussprache…
+    </div>
+
+    <!-- Error -->
+    <div class="error-msg" id="error-msg"></div>
+
+    <!-- Score panel -->
+    <div id="score-panel">
+      <div class="overall-scores">
+        <div class="score-box">
+          <div class="val" id="s-pron">–</div>
+          <div class="lbl">Gesamtbewertung</div>
+        </div>
+        <div class="score-box">
+          <div class="val" id="s-acc">–</div>
+          <div class="lbl">Genauigkeit</div>
+        </div>
+        <div class="score-box">
+          <div class="val" id="s-flu">–</div>
+          <div class="lbl">Flüssigkeit</div>
+        </div>
+        <div class="score-box">
+          <div class="val" id="s-comp">–</div>
+          <div class="lbl">Vollständigkeit</div>
+        </div>
+      </div>
+
+      <div class="phoneme-section">
+        <h3>🔍 Phonem-Analyse</h3>
+        <div id="phoneme-breakdown"></div>
+      </div>
+
+      <div class="recognized" id="recognized"></div>
+
+      <button class="try-again-btn" id="try-again">↩ Nochmal versuchen</button>
+    </div>
+  </div>
+
+<script>
+// ─── State ────────────────────────────────────────────────────────────────────
+let words = [];
+let currentIdx = 0;
+let mediaRecorder = null;
+let audioChunks = [];
+let isRecording = false;
+let analyser = null;
+let animFrame = null;
+let audioContext = null;
+
+// ─── DOM refs ────────────────────────────────────────────────────────────────
+const catBar      = document.getElementById('cat-bar');
+const mainWord    = document.getElementById('main-word');
+const catTag      = document.getElementById('cat-tag');
+const hintText    = document.getElementById('hint-text');
+const progLabel   = document.getElementById('prog-label');
+const progBar     = document.getElementById('prog-bar');
+const prevBtn     = document.getElementById('prev-btn');
+const nextBtn     = document.getElementById('next-btn');
+const recordBtn   = document.getElementById('record-btn');
+const recHint     = document.getElementById('rec-hint');
+const waveCanvas  = document.getElementById('waveform');
+const loading     = document.getElementById('loading');
+const errorMsg    = document.getElementById('error-msg');
+const scorePanel  = document.getElementById('score-panel');
+const tryAgain    = document.getElementById('try-again');
+
+// ─── Init ────────────────────────────────────────────────────────────────────
+async function init() {
+  const [catRes, wordRes] = await Promise.all([
+    fetch('/api/categories').then(r => r.json()),
+    fetch('/api/words').then(r => r.json()),
+  ]);
+
+  // Build category bar
+  const allBtn = makeCatBtn('Alle', null, true);
+  catBar.appendChild(allBtn);
+  catRes.categories.forEach(c => catBar.appendChild(makeCatBtn(c, c, false)));
+
+  words = wordRes.words;
+  currentIdx = 0;
+  renderWord();
+}
+
+function makeCatBtn(label, value, active) {
+  const btn = document.createElement('button');
+  btn.className = 'cat-btn' + (active ? ' active' : '');
+  btn.textContent = label;
+  btn.onclick = async () => {
+    document.querySelectorAll('.cat-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    const url = value ? `/api/words?category=${encodeURIComponent(value)}` : '/api/words';
+    const data = await fetch(url).then(r => r.json());
+    words = data.words;
+    currentIdx = 0;
+    hideScores();
+    renderWord();
+  };
+  return btn;
+}
+
+function renderWord() {
+  if (!words.length) return;
+  const w = words[currentIdx];
+  mainWord.textContent = w.word;
+  catTag.textContent = w.category;
+  hintText.textContent = w.hint;
+  progLabel.textContent = `${currentIdx + 1} / ${words.length}`;
+  progBar.style.width = `${((currentIdx + 1) / words.length) * 100}%`;
+  prevBtn.disabled = currentIdx === 0;
+  nextBtn.disabled = currentIdx === words.length - 1;
+  drawIdle();
+}
+
+// ─── Navigation ───────────────────────────────────────────────────────────────
+prevBtn.onclick = () => { if (currentIdx > 0) { currentIdx--; hideScores(); renderWord(); } };
+nextBtn.onclick = () => { if (currentIdx < words.length - 1) { currentIdx++; hideScores(); renderWord(); } };
+tryAgain.onclick = () => { hideScores(); drawIdle(); };
+
+// ─── Recording ───────────────────────────────────────────────────────────────
+recordBtn.onclick = async () => {
+  if (isRecording) {
+    stopRecording();
+  } else {
+    await startRecording();
+  }
+};
+
+async function startRecording() {
+  hideError();
+  hideScores();
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    audioContext = new AudioContext();
+    const source = audioContext.createMediaStreamSource(stream);
+    analyser = audioContext.createAnalyser();
+    analyser.fftSize = 1024;
+    source.connect(analyser);
+
+    mediaRecorder = new MediaRecorder(stream);
+    audioChunks = [];
+    mediaRecorder.ondataavailable = e => audioChunks.push(e.data);
+    mediaRecorder.onstop = () => {
+      stream.getTracks().forEach(t => t.stop());
+      submitAudio();
+    };
+    mediaRecorder.start();
+    isRecording = true;
+    recordBtn.classList.add('recording');
+    recordBtn.textContent = '⏹';
+    recHint.textContent = 'Aufnahme läuft… nochmal klicken zum Stoppen';
+    drawWaveform();
+  } catch (e) {
+    showError('Mikrofon-Zugriff verweigert: ' + e.message);
+  }
+}
+
+function stopRecording() {
+  if (mediaRecorder && mediaRecorder.state !== 'inactive') {
+    mediaRecorder.stop();
+  }
+  isRecording = false;
+  cancelAnimationFrame(animFrame);
+  recordBtn.classList.remove('recording');
+  recordBtn.textContent = '🎤';
+  recHint.textContent = 'Klick zum Aufnehmen';
+}
+
+// ─── Submit audio ─────────────────────────────────────────────────────────────
+async function submitAudio() {
+  const blob = new Blob(audioChunks, { type: 'audio/webm' });
+  const fd = new FormData();
+  fd.append('audio', blob, 'recording.webm');
+  fd.append('word', words[currentIdx].word);
+
+  loading.style.display = 'block';
+  recordBtn.disabled = true;
+
+  try {
+    const res = await fetch('/api/assess', { method: 'POST', body: fd });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.detail || 'Serverfehler');
+    showScores(data);
+  } catch (e) {
+    showError('Fehler: ' + e.message);
+  } finally {
+    loading.style.display = 'none';
+    recordBtn.disabled = false;
+  }
+}
+
+// ─── Score rendering ─────────────────────────────────────────────────────────
+function scoreClass(v) {
+  return v >= 80 ? 'score-high' : v >= 60 ? 'score-mid' : 'score-low';
+}
+
+function colorForScore(v) {
+  if (v >= 80) return 'rgba(74,222,128,0.25)';
+  if (v >= 60) return 'rgba(250,204,21,0.25)';
+  return 'rgba(248,113,113,0.25)';
+}
+function textColorForScore(v) {
+  if (v >= 80) return '#4ade80';
+  if (v >= 60) return '#facc15';
+  return '#f87171';
+}
+
+function setScore(id, value) {
+  const el = document.getElementById(id);
+  el.textContent = Math.round(value);
+  el.className = 'val ' + scoreClass(value);
+}
+
+function showScores(data) {
+  setScore('s-pron', data.pronunciation_score);
+  setScore('s-acc',  data.accuracy_score);
+  setScore('s-flu',  data.fluency_score);
+  setScore('s-comp', data.completeness_score);
+
+  const breakdown = document.getElementById('phoneme-breakdown');
+  breakdown.innerHTML = '';
+  (data.words || []).forEach(w => {
+    const row = document.createElement('div');
+    row.className = 'word-row';
+
+    const header = document.createElement('div');
+    header.className = 'word-row-header';
+
+    const name = document.createElement('span');
+    name.className = 'word-name';
+    name.textContent = w.word;
+    if (w.error_type && w.error_type !== 'None') {
+      const badge = document.createElement('span');
+      badge.className = 'error-badge';
+      badge.textContent = w.error_type;
+      name.appendChild(badge);
+    }
+
+    const score = document.createElement('span');
+    score.className = 'word-score ' + scoreClass(w.accuracy_score);
+    score.textContent = Math.round(w.accuracy_score) + ' / 100';
+
+    header.appendChild(name);
+    header.appendChild(score);
+    row.appendChild(header);
+
+    const phonemes = document.createElement('div');
+    phonemes.className = 'phonemes';
+    (w.phonemes || []).forEach(p => {
+      const ph = document.createElement('span');
+      ph.className = 'ph';
+      ph.textContent = p.phoneme;
+      ph.title = `Score: ${Math.round(p.accuracy_score)}`;
+      ph.style.background = colorForScore(p.accuracy_score);
+      ph.style.color = textColorForScore(p.accuracy_score);
+      phonemes.appendChild(ph);
+    });
+    row.appendChild(phonemes);
+    breakdown.appendChild(row);
+  });
+
+  if (data.recognized_text) {
+    document.getElementById('recognized').innerHTML =
+      `Erkannt: <span>"${data.recognized_text}"</span>`;
+  }
+
+  drawScoreWaveform(data.pronunciation_score);
+  scorePanel.style.display = 'block';
+}
+
+function hideScores() {
+  scorePanel.style.display = 'none';
+  document.getElementById('recognized').innerHTML = '';
+}
+
+// ─── Waveform canvas ──────────────────────────────────────────────────────────
+const ctx = waveCanvas.getContext('2d');
+
+function resize() {
+  waveCanvas.width  = waveCanvas.offsetWidth  * devicePixelRatio;
+  waveCanvas.height = waveCanvas.offsetHeight * devicePixelRatio;
+}
+window.addEventListener('resize', () => { resize(); drawIdle(); });
+resize();
+
+function drawIdle() {
+  const { width: W, height: H } = waveCanvas;
+  ctx.clearRect(0, 0, W, H);
+  ctx.strokeStyle = '#3a3d5c';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(0, H / 2);
+  ctx.lineTo(W, H / 2);
+  ctx.stroke();
+}
+
+function drawWaveform() {
+  const { width: W, height: H } = waveCanvas;
+  const buf = new Uint8Array(analyser.frequencyBinCount);
+  analyser.getByteTimeDomainData(buf);
+  ctx.clearRect(0, 0, W, H);
+  ctx.strokeStyle = '#6c63ff';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  const step = W / buf.length;
+  buf.forEach((v, i) => {
+    const y = (v / 128 - 1) * (H / 2) + H / 2;
+    i === 0 ? ctx.moveTo(0, y) : ctx.lineTo(i * step, y);
+  });
+  ctx.stroke();
+  animFrame = requestAnimationFrame(drawWaveform);
+}
+
+function drawScoreWaveform(score) {
+  const { width: W, height: H } = waveCanvas;
+  ctx.clearRect(0, 0, W, H);
+  const color = score >= 80 ? '#4ade80' : score >= 60 ? '#facc15' : '#f87171';
+  const pts = 60;
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  for (let i = 0; i <= pts; i++) {
+    const x = (i / pts) * W;
+    const amplitude = (score / 100) * (H * 0.4);
+    const y = H / 2 + Math.sin((i / pts) * Math.PI * 6) * amplitude * Math.sin((i / pts) * Math.PI);
+    i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+  }
+  ctx.stroke();
+}
+
+// ─── Error helpers ────────────────────────────────────────────────────────────
+function showError(msg) {
+  errorMsg.textContent = msg;
+  errorMsg.style.display = 'block';
+}
+function hideError() {
+  errorMsg.style.display = 'none';
+}
+
+// ─── Boot ─────────────────────────────────────────────────────────────────────
+drawIdle();
+init();
+</script>
+</body>
+</html>

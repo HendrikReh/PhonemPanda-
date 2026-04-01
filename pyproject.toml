@@ -1,0 +1,14 @@
+[project]
+name = "phonem-panda"
+version = "0.1.0"
+description = "German pronunciation trainer"
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi",
+    "uvicorn[standard]",
+    "python-multipart",
+    "azure-cognitiveservices-speech",
+]
+
+[tool.setuptools]
+packages = ["app"]
