@@ -130,7 +130,7 @@
     /* Score panel */
     #score-panel { display: none; }
     .overall-scores {
-      display: grid; grid-template-columns: repeat(2,1fr);
+      display: grid; grid-template-columns: repeat(3,1fr);
       gap: 0.75rem; margin-bottom: 1.2rem;
     }
     .score-box {
@@ -144,35 +144,6 @@
     .score-high { color: var(--green); }
     .score-mid  { color: var(--yellow); }
     .score-low  { color: var(--red); }
-
-    /* Phoneme breakdown */
-    .phoneme-section h3 {
-      font-size: 0.85rem; color: var(--text-dim); margin-bottom: 0.6rem;
-    }
-    .word-row {
-      background: var(--surface2); border-radius: 10px;
-      padding: 0.75rem 1rem; margin-bottom: 0.5rem;
-    }
-    .word-row-header {
-      display: flex; align-items: center; justify-content: space-between;
-      margin-bottom: 0.4rem;
-    }
-    .word-name { font-weight: 600; font-size: 1rem; }
-    .word-score { font-size: 0.85rem; font-weight: 700; }
-    .phonemes { display: flex; flex-wrap: wrap; gap: 0.35rem; }
-    .ph {
-      padding: 0.2rem 0.5rem; border-radius: 6px;
-      font-size: 0.8rem; font-family: monospace; font-weight: 600;
-    }
-    .error-badge {
-      display: inline-block; font-size: 0.7rem;
-      padding: 0.15rem 0.5rem; border-radius: 999px;
-      background: rgba(248,113,113,0.2); color: var(--red);
-      margin-left: 0.5rem;
-    }
-
-    .recognized { font-size: 0.8rem; color: var(--text-dim); margin-top: 0.8rem; }
-    .recognized span { color: var(--text); font-style: italic; }
 
     .try-again-btn {
       width: 100%; margin-top: 1rem; padding: 0.75rem;
@@ -198,6 +169,23 @@
       color: var(--red); border-radius: 10px; padding: 0.75rem 1rem;
       font-size: 0.85rem; margin-top: 0.75rem; display: none;
     }
+
+    .match-display {
+      background: var(--surface2); border-radius: 10px;
+      padding: 1rem; text-align: center; margin-bottom: 0.5rem;
+    }
+    .match-display .recognized-word {
+      font-size: 1.8rem; font-weight: 700; margin-bottom: 0.3rem;
+    }
+    .match-display .match-label {
+      font-size: 0.85rem;
+    }
+    .match-display.is-match { border: 1.5px solid var(--green); }
+    .match-display.is-match .recognized-word { color: var(--green); }
+    .match-display.is-match .match-label { color: var(--green); }
+    .match-display.is-mismatch { border: 1.5px solid var(--red); }
+    .match-display.is-mismatch .recognized-word { color: var(--red); }
+    .match-display.is-mismatch .match-label { color: var(--red); }
   </style>
 </head>
 <body>
@@ -255,21 +243,14 @@
           <div class="lbl">Genauigkeit</div>
         </div>
         <div class="score-box">
-          <div class="val" id="s-flu">–</div>
-          <div class="lbl">Flüssigkeit</div>
-        </div>
-        <div class="score-box">
           <div class="val" id="s-comp">–</div>
           <div class="lbl">Vollständigkeit</div>
         </div>
       </div>
 
-      <div class="phoneme-section">
-        <h3>🔍 Phonem-Analyse</h3>
-        <div id="phoneme-breakdown"></div>
+      <div class="recognized-section" id="recognized-section">
+        <div class="match-display" id="match-display"></div>
       </div>
-
-      <div class="recognized" id="recognized"></div>
 
       <button class="try-again-btn" id="try-again">↩ Nochmal versuchen</button>
     </div>
@@ -452,54 +433,19 @@ function setScore(id, value) {
 function showScores(data) {
   setScore('s-pron', data.pronunciation_score);
   setScore('s-acc',  data.accuracy_score);
-  setScore('s-flu',  data.fluency_score);
   setScore('s-comp', data.completeness_score);
 
-  const breakdown = document.getElementById('phoneme-breakdown');
-  breakdown.innerHTML = '';
-  (data.words || []).forEach(w => {
-    const row = document.createElement('div');
-    row.className = 'word-row';
-
-    const header = document.createElement('div');
-    header.className = 'word-row-header';
-
-    const name = document.createElement('span');
-    name.className = 'word-name';
-    name.textContent = w.word;
-    if (w.error_type && w.error_type !== 'None') {
-      const badge = document.createElement('span');
-      badge.className = 'error-badge';
-      badge.textContent = w.error_type;
-      name.appendChild(badge);
-    }
-
-    const score = document.createElement('span');
-    score.className = 'word-score ' + scoreClass(w.accuracy_score);
-    score.textContent = Math.round(w.accuracy_score) + ' / 100';
-
-    header.appendChild(name);
-    header.appendChild(score);
-    row.appendChild(header);
-
-    const phonemes = document.createElement('div');
-    phonemes.className = 'phonemes';
-    (w.phonemes || []).forEach(p => {
-      const ph = document.createElement('span');
-      ph.className = 'ph';
-      ph.textContent = p.phoneme;
-      ph.title = `Score: ${Math.round(p.accuracy_score)}`;
-      ph.style.background = colorForScore(p.accuracy_score);
-      ph.style.color = textColorForScore(p.accuracy_score);
-      phonemes.appendChild(ph);
-    });
-    row.appendChild(phonemes);
-    breakdown.appendChild(row);
-  });
-
-  if (data.recognized_text) {
-    document.getElementById('recognized').innerHTML =
-      `Erkannt: <span>"${data.recognized_text}"</span>`;
+  const matchDisplay = document.getElementById('match-display');
+  if (data.match) {
+    matchDisplay.className = 'match-display is-match';
+    matchDisplay.innerHTML =
+      `<div class="recognized-word">"${data.recognized_text}"</div>` +
+      `<div class="match-label">✓ Richtig erkannt</div>`;
+  } else {
+    matchDisplay.className = 'match-display is-mismatch';
+    matchDisplay.innerHTML =
+      `<div class="recognized-word">"${data.recognized_text || '—'}"</div>` +
+      `<div class="match-label">✗ Erwartet: "${words[currentIdx].word}"</div>`;
   }
 
   drawScoreWaveform(data.pronunciation_score);
@@ -508,7 +454,8 @@ function showScores(data) {
 
 function hideScores() {
   scorePanel.style.display = 'none';
-  document.getElementById('recognized').innerHTML = '';
+  document.getElementById('match-display').innerHTML = '';
+  document.getElementById('match-display').className = 'match-display';
 }
 
 // ─── Waveform canvas ──────────────────────────────────────────────────────────
