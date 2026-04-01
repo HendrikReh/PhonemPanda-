@@ -9,7 +9,7 @@ from fastapi.staticfiles import StaticFiles
 from app.assessment import assess_pronunciation
 from app.words import WORD_LIST, get_categories
 
-app = FastAPI(title="German Pronunciation Trainer", version="0.1.0")
+app = FastAPI(title="German Pronunciation Trainer", version="0.2.0")
 
 STATIC_DIR = Path(__file__).parent / "static"
 app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
