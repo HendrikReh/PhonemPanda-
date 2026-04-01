@@ -92,6 +92,15 @@
       font-size: 3.5rem; font-weight: 800; letter-spacing: 0.02em;
       line-height: 1.1; margin-bottom: 0.5rem;
     }
+    .listen-btn {
+      background: var(--surface2); border: none; color: var(--text);
+      width: 40px; height: 40px; border-radius: 50%;
+      cursor: pointer; font-size: 1.2rem; margin: 0.5rem 0;
+      transition: all 0.2s; display: inline-flex;
+      align-items: center; justify-content: center;
+    }
+    .listen-btn:hover { background: var(--accent); color: #fff; }
+    .listen-btn:disabled { opacity: 0.4; cursor: default; }
     .hint {
       color: var(--text-dim); font-size: 0.9rem; font-style: italic;
       max-width: 320px; margin: 0 auto;
@@ -145,6 +154,14 @@
     .score-mid  { color: var(--yellow); }
     .score-low  { color: var(--red); }
 
+    .playback-btn {
+      width: 100%; margin-top: 1rem; padding: 0.75rem;
+      background: var(--surface2); color: var(--text);
+      border: 1.5px solid var(--surface2); border-radius: 10px;
+      cursor: pointer; font-size: 0.9rem; transition: all 0.2s;
+    }
+    .playback-btn:hover { border-color: var(--accent); color: var(--accent); }
+    .playback-btn:disabled { opacity: 0.4; cursor: default; }
     .try-again-btn {
       width: 100%; margin-top: 1rem; padding: 0.75rem;
       background: var(--surface2); color: var(--text);
@@ -186,6 +203,7 @@
     .match-display.is-mismatch { border: 1.5px solid var(--red); }
     .match-display.is-mismatch .recognized-word { color: var(--red); }
     .match-display.is-mismatch .match-label { color: var(--red); }
+
   </style>
 </head>
 <body>
@@ -210,6 +228,8 @@
     <div class="word-display" id="word-display">
       <div class="category-tag" id="cat-tag"></div>
       <div class="main-word" id="main-word">Laden…</div>
+      <button class="listen-btn" id="listen-btn" title="Wort anhören">🔊</button>
+      <button class="listen-btn" id="listen-slow-btn" title="Langsam anhören">🐢</button>
       <div class="hint" id="hint-text"></div>
     </div>
 
@@ -219,7 +239,7 @@
     <!-- Record -->
     <div class="record-wrap">
       <button id="record-btn" title="Aufnahme starten / stoppen">🎤</button>
-      <div class="record-hint" id="rec-hint">Klick zum Aufnehmen</div>
+      <div class="record-hint" id="rec-hint">Leertaste gedrückt halten oder klicken</div>
     </div>
 
     <!-- Loading -->
@@ -252,6 +272,7 @@
         <div class="match-display" id="match-display"></div>
       </div>
 
+      <button class="playback-btn" id="playback-btn" style="display:none">▶ Aufnahme anhören</button>
       <button class="try-again-btn" id="try-again">↩ Nochmal versuchen</button>
     </div>
   </div>
@@ -266,6 +287,7 @@ let isRecording = false;
 let analyser = null;
 let animFrame = null;
 let audioContext = null;
+let lastAudioUrl = null;
 
 // ─── DOM refs ────────────────────────────────────────────────────────────────
 const catBar      = document.getElementById('cat-bar');
@@ -283,6 +305,9 @@ const loading     = document.getElementById('loading');
 const errorMsg    = document.getElementById('error-msg');
 const scorePanel  = document.getElementById('score-panel');
 const tryAgain    = document.getElementById('try-again');
+const playbackBtn = document.getElementById('playback-btn');
+const listenBtn     = document.getElementById('listen-btn');
+const listenSlowBtn = document.getElementById('listen-slow-btn');
 
 // ─── Init ────────────────────────────────────────────────────────────────────
 async function init() {
@@ -345,6 +370,19 @@ recordBtn.onclick = async () => {
   }
 };
 
+// Push-to-talk: hold spacebar to record, release to stop
+document.addEventListener('keydown', async (e) => {
+  if (e.code !== 'Space' || e.repeat) return;
+  if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
+  e.preventDefault();
+  if (!isRecording && !recordBtn.disabled) await startRecording();
+});
+document.addEventListener('keyup', (e) => {
+  if (e.code !== 'Space') return;
+  e.preventDefault();
+  if (isRecording) stopRecording();
+});
+
 async function startRecording() {
   hideError();
   hideScores();
@@ -367,7 +405,7 @@ async function startRecording() {
     isRecording = true;
     recordBtn.classList.add('recording');
     recordBtn.textContent = '⏹';
-    recHint.textContent = 'Aufnahme läuft… nochmal klicken zum Stoppen';
+    recHint.textContent = 'Aufnahme läuft… loslassen oder klicken zum Stoppen';
     drawWaveform();
   } catch (e) {
     showError('Mikrofon-Zugriff verweigert: ' + e.message);
@@ -382,12 +420,14 @@ function stopRecording() {
   cancelAnimationFrame(animFrame);
   recordBtn.classList.remove('recording');
   recordBtn.textContent = '🎤';
-  recHint.textContent = 'Klick zum Aufnehmen';
+  recHint.textContent = 'Leertaste gedrückt halten oder klicken';
 }
 
 // ─── Submit audio ─────────────────────────────────────────────────────────────
 async function submitAudio() {
   const blob = new Blob(audioChunks, { type: 'audio/webm' });
+  if (lastAudioUrl) URL.revokeObjectURL(lastAudioUrl);
+  lastAudioUrl = URL.createObjectURL(blob);
   const fd = new FormData();
   fd.append('audio', blob, 'recording.webm');
   fd.append('word', words[currentIdx].word);
@@ -449,14 +489,47 @@ function showScores(data) {
   }
 
   drawScoreWaveform(data.pronunciation_score);
+  playbackBtn.style.display = lastAudioUrl ? 'block' : 'none';
   scorePanel.style.display = 'block';
 }
 
 function hideScores() {
   scorePanel.style.display = 'none';
+  playbackBtn.style.display = 'none';
   document.getElementById('match-display').innerHTML = '';
   document.getElementById('match-display').className = 'match-display';
 }
+
+// ─── Playback ────────────────────────────────────────────────────────────────
+playbackBtn.onclick = () => {
+  if (!lastAudioUrl) return;
+  const audio = new Audio(lastAudioUrl);
+  playbackBtn.textContent = '⏸ Wird abgespielt…';
+  playbackBtn.disabled = true;
+  audio.onended = () => {
+    playbackBtn.textContent = '▶ Aufnahme anhören';
+    playbackBtn.disabled = false;
+  };
+  audio.play();
+};
+
+// ─── TTS: speak the current word ─────────────────────────────────────────────
+function speakWord(rate) {
+  if (!words.length) return;
+  speechSynthesis.cancel();
+  const utterance = new SpeechSynthesisUtterance(words[currentIdx].word);
+  utterance.lang = 'de-DE';
+  utterance.rate = rate;
+  listenBtn.disabled = true;
+  listenSlowBtn.disabled = true;
+  utterance.onend = utterance.onerror = () => {
+    listenBtn.disabled = false;
+    listenSlowBtn.disabled = false;
+  };
+  speechSynthesis.speak(utterance);
+}
+listenBtn.onclick = () => speakWord(0.85);
+listenSlowBtn.onclick = () => speakWord(0.45);
 
 // ─── Waveform canvas ──────────────────────────────────────────────────────────
 const ctx = waveCanvas.getContext('2d');
