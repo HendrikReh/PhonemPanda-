@@ -1,6 +1,6 @@
 # PhonemPanda
 
-A web-based German pronunciation trainer designed for Chinese-L1 learners. Record yourself saying a German word, and get instant phoneme-level feedback powered by Azure Speech Services.
+A web-based German pronunciation trainer designed for Chinese-L1 learners. Record yourself saying a German word, and get instant feedback powered by Whisper speech recognition running locally on your machine.
 
 Words are grouped by phonetic challenge areas that are typically difficult for Chinese speakers: umlauts, the uvular R, CH sounds, consonant clusters, vowel length contrasts, diphthongs, and W/V distinctions.
 
@@ -8,8 +8,8 @@ Words are grouped by phonetic challenge areas that are typically difficult for C
 
 - Python 3.12+
 - [ffmpeg](https://ffmpeg.org/) (converts browser WebM/Opus audio to PCM WAV)
-- An [Azure Speech Services](https://azure.microsoft.com/en-us/products/ai-services/speech-services) key
 - A modern browser with microphone access
+- ~460 MB disk space for the Whisper model (downloaded automatically on first use)
 
 ## Installation
 
@@ -22,20 +22,12 @@ uv venv
 uv pip install -e .
 ```
 
-## Configuration
+### Prefetch the Whisper Model
 
-Set the following environment variables before starting the server:
-
-| Variable             | Description                          | Default      |
-|----------------------|--------------------------------------|--------------|
-| `AZURE_SPEECH_KEY`   | Your Azure Speech Services API key   | *(required)* |
-| `AZURE_SPEECH_REGION`| Azure region for the Speech resource | `westeurope` |
-
-Example:
+The model downloads automatically on the first assessment request. To download it ahead of time (e.g. before going offline):
 
 ```bash
-export AZURE_SPEECH_KEY="your-key-here"
-export AZURE_SPEECH_REGION="westeurope"
+python -c "from faster_whisper import WhisperModel; WhisperModel('small', compute_type='int8')"
 ```
 
 ## Running
@@ -50,11 +42,10 @@ Then open http://127.0.0.1:8000 in your browser.
 
 ```bash
 docker build -t phonem-panda .
-docker run -p 8000:8000 \
-  -e AZURE_SPEECH_KEY="your-key-here" \
-  -e AZURE_SPEECH_REGION="westeurope" \
-  phonem-panda
+docker run -p 8000:8000 phonem-panda
 ```
+
+The Docker image includes the Whisper model — no additional downloads needed at runtime.
 
 ## Updating the Word List
 
@@ -77,11 +68,12 @@ To add words, append entries to `WORD_LIST`. New categories appear in the UI aut
 ```
 app/
   main.py          FastAPI application and API routes
-  assessment.py    Audio conversion (ffmpeg) + Azure pronunciation assessment
+  assessment.py    Audio conversion (ffmpeg) + Whisper pronunciation assessment
   words.py         Word list and category helpers
-  config.py        Settings from environment variables
 static/
   index.html       Single-page frontend
-Dockerfile         Container build
+tests/
+  test_assessment.py  Unit tests for assessment logic
+Dockerfile         Container build (includes Whisper model)
 pyproject.toml     Python dependencies
 ```
